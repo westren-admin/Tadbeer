@@ -1,523 +1,173 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>منصة إدارة عمليات العمرة</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts Cairo -->
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-    <!-- FontAwesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Supabase JS Client -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-    <style>
-        body { font-family: 'Cairo', sans-serif; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام تدبير - إدارة المجموعات</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Supabase JS SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col">
+<body class="bg-gray-50 font-sans text-gray-800">
 
-    <!-- Header / شريط الملاحة العلوي -->
-    <header class="bg-emerald-800 text-white shadow-lg sticky top-0 z-40">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
-            <div class="flex items-center space-x-3 space-x-reverse">
-                <i class="fa-solid font-bold text-2xl text-emerald-300 fa-kaaba"></i>
-                <h1 class="text-xl font-bold tracking-wide">منصة إدارة عمليات العمرة</h1>
-            </div>
-            
-            <div class="flex items-center space-x-4 space-x-reverse">
-                <!-- شارة الدور الحالي -->
-                <span id="roleBadge" class="bg-emerald-600 text-emerald-100 text-xs px-3 py-1 rounded-full font-semibold border border-emerald-500">
-                    الوكيل الخارجي
-                </span>
-
-                <!-- زر التسجيل / الدخول إذا لم يكن مسجلاً -->
-                <div id="authButtons" class="flex gap-2">
-                    <button onclick="openModal('loginModal')" class="text-xs bg-emerald-700 hover:bg-emerald-600 px-3 py-1.5 rounded-lg font-semibold transition">دخول</button>
-                    <button onclick="openModal('registerModal')" class="text-xs bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg font-semibold transition">تسجيل جديد</button>
-                </div>
-
-                <!-- زر الخروج (يظهر بعد التسجيل) -->
-                <button id="logoutBtn" onclick="handleLogout()" class="text-xs bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg font-semibold transition hidden">
-                    خروج
-                </button>
-            </div>
-        </div>
-    </header>
-
-    <!-- شريط المعاينة السريعة والتنقل بين الأدوار -->
-    <div class="bg-amber-100 border-b border-amber-200 px-4 py-2 text-xs text-amber-900 flex justify-between items-center">
-        <span><i class="fa-solid fa-vial"></i> <strong>وضع المعاينة:</strong> يمكنك التنقل بين الواجهات لاختبار التصميم:</span>
-        <div class="flex gap-2">
-            <button onclick="switchView('agent')" class="bg-amber-200 hover:bg-amber-300 px-2 py-1 rounded font-bold">واجهة الوكيل</button>
-            <button onclick="switchView('transporter')" class="bg-amber-200 hover:bg-amber-300 px-2 py-1 rounded font-bold">واجهة وسيط النقل</button>
-            <button onclick="switchView('admin')" class="bg-amber-200 hover:bg-amber-300 px-2 py-1 rounded font-bold">واجهة الإدارة</button>
-        </div>
+  <!-- شريط الملاحة الرئيسي -->
+  <nav class="bg-indigo-900 text-white p-4 shadow-md flex justify-between items-center">
+    <h1 class="text-xl font-bold">منصة تدبير</h1>
+    <div class="space-x-2 space-x-reverse">
+      <button onclick="switchView('dashboard-view')" class="px-3 py-2 bg-indigo-800 hover:bg-indigo-700 rounded-md text-sm">لوحة التحكم</button>
+      <button onclick="switchView('groups-view')" class="px-3 py-2 bg-indigo-800 hover:bg-indigo-700 rounded-md text-sm">المجموعات</button>
+      <button onclick="openModal('addGroupModal')" class="px-3 py-2 bg-green-600 hover:bg-green-500 rounded-md text-sm">+ إضافة مجموعة</button>
     </div>
+  </nav>
 
-    <!-- المحتوى الرئيسي -->
-    <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6">
-
-        <!-- ==================== 1. واجهة الوكيل الخارجي ==================== -->
-        <section id="agentView" class="space-y-6">
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-                <div>
-                    <h2 class="text-xl font-bold text-gray-800">قائمة المجموعات المضافة</h2>
-                    <p class="text-gray-500 text-sm">إدارة وتتبع مجموعات المعتمرين وطلبات التنقل الخاصة بك</p>
-                </div>
-                <button onclick="openModal('addGroupModal')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-lg font-bold shadow-md hover:shadow-lg transition flex items-center gap-2">
-                    <i class="fa-solid fa-plus"></i> إضافة مجموعة جديدة
-                </button>
-            </div>
-
-            <!-- جدول المجموعات -->
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-right text-sm">
-                        <thead class="bg-gray-50 border-b border-gray-200 text-gray-600 font-bold">
-                            <tr>
-                                <th class="p-4">رقم المجموعة</th>
-                                <th class="p-4">عدد المعتمرين</th>
-                                <th class="p-4">المشرف والجوال</th>
-                                <th class="p-4">فندق مكة / المدينة</th>
-                                <th class="p-4">شركة النقل والتفاصيل</th>
-                                <th class="p-4 text-center">الإجراءات</th>
-                            </tr>
-                        </thead>
-                        <tbody id="groupsTableBody" class="divide-y divide-gray-100">
-                            <tr>
-                                <td colspan="6" class="p-4 text-center text-gray-400">جاري تحميل المجموعات...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== 2. واجهة وسيط النقل ==================== -->
-        <section id="transporterView" class="space-y-6 hidden">
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-                <h2 class="text-xl font-bold text-gray-800">طلبات التنقل الموجهة لشركتكم</h2>
-                <p class="text-gray-500 text-sm">قم بتعيين الحافلات والسائقين للطلبات الموكلة إليكم</p>
-            </div>
-
-            <div id="transporterCards" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="p-4 bg-white rounded-xl border text-center text-gray-400">لا توجد طلبات نقل معلقة حالياً.</div>
-            </div>
-        </section>
-
-        <!-- ==================== 3. واجهة الإدارة (Admin) ==================== -->
-        <section id="adminView" class="space-y-6 hidden">
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-                <h2 class="text-xl font-bold text-gray-800">لوحة التحكم والموافقات</h2>
-                <p class="text-gray-500 text-sm">إدارة صلاحيات المستخدمين والرقابة الشاملة على المجموعات</p>
-            </div>
-
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="p-4 border-b border-gray-100 font-bold text-gray-700">طلبات الحسابات والتسجيل الجديد</div>
-                <table class="w-full text-right text-sm">
-                    <thead class="bg-gray-50 border-b border-gray-200 text-gray-600">
-                        <tr>
-                            <th class="p-4">اسم الشركة</th>
-                            <th class="p-4">البريد والجوال</th>
-                            <th class="p-4">نوع الحساب المطلوب</th>
-                            <th class="p-4">الحالة</th>
-                            <th class="p-4 text-center">التحكم</th>
-                        </tr>
-                    </thead>
-                    <tbody id="adminUsersTableBody" class="divide-y divide-gray-100">
-                        <tr>
-                            <td colspan="5" class="p-4 text-center text-gray-400">لا توجد طلبات تسجبل معلقة.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- Modal: إضافة مجموعة جديدة -->
-    <div id="addGroupModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
-            <div class="flex justify-between items-center border-b pb-3">
-                <h3 class="font-bold text-lg text-gray-800">إضافة مجموعة جديدة</h3>
-                <button onclick="closeModal('addGroupModal')" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
-            </div>
-            
-            <form class="space-y-3 text-sm" onsubmit="handleAddGroup(event)">
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold text-gray-700 mb-1">رقم المجموعة</label>
-                        <input id="groupNumber" type="text" placeholder="مثال: GRP-1049" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none" required>
-                    </div>
-                    <div>
-                        <label class="block font-bold text-gray-700 mb-1">عدد المعتمرين</label>
-                        <input id="pilgrimsCount" type="number" placeholder="45" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none" required>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold text-gray-700 mb-1">اسم المشرف</label>
-                        <input id="supervisorName" type="text" placeholder="اسم مشرف الرحلة" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none" required>
-                    </div>
-                    <div>
-                        <label class="block font-bold text-gray-700 mb-1">جوال المشرف</label>
-                        <input id="supervisorPhone" type="tel" placeholder="+966..." class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none" required>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold text-gray-700 mb-1">فندق مكة المكرمة</label>
-                        <input id="makkahHotel" type="text" placeholder="اسم الفندق" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-gray-700 mb-1">فندق المدينة المنورة</label>
-                        <input id="madinahHotel" type="text" placeholder="اسم الفندق" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none">
-                    </div>
-                </div>
-
-                <div class="pt-3 flex justify-end gap-2">
-                    <button type="button" onclick="closeModal('addGroupModal')" class="px-4 py-2 border rounded-lg text-gray-600 font-bold">إلغاء</button>
-                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold">حفظ المجموعة</button>
-                </div>
-            </form>
+  <main class="container mx-auto p-6">
+    <!-- الشاشة الأولى: لوحة التحكم -->
+    <section id="dashboard-view" class="view-section">
+      <h2 class="text-2xl font-bold mb-4">ملخص النظام</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="p-4 bg-white rounded-lg shadow border-r-4 border-indigo-600">
+          <p class="text-gray-500 text-sm">إجمالي المجموعات</p>
+          <p id="totalGroupsCount" class="text-3xl font-bold">0</p>
         </div>
-    </div>
+      </div>
+    </section>
 
-    <!-- Modal: تسجيل حساب جديد -->
-    <div id="registerModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <div class="flex justify-between items-center border-b pb-3">
-                <h3 class="font-bold text-lg text-gray-800">إنشاء حساب جديد</h3>
-                <button onclick="closeModal('registerModal')" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
-            </div>
-            
-            <form class="space-y-3 text-sm" onsubmit="handleRegister(event)">
-                <div>
-                    <label class="block font-bold text-gray-700 mb-1">اسم الشركة / المؤسسة</label>
-                    <input id="regCompanyName" type="text" class="w-full border rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-emerald-500" required>
-                </div>
-                <div>
-                    <label class="block font-bold text-gray-700 mb-1">البريد الإلكتروني</label>
-                    <input id="regEmail" type="email" class="w-full border rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-emerald-500" required>
-                </div>
-                <div>
-                    <label class="block font-bold text-gray-700 mb-1">كلمة المرور</label>
-                    <input id="regPassword" type="password" class="w-full border rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-emerald-500" required>
-                </div>
-                <div class="grid grid-cols-3 gap-2">
-                    <div>
-                        <label class="block font-bold text-gray-700 mb-1">رمز الدولة</label>
-                        <select id="regCountryCode" class="w-full border rounded-lg p-2.5 outline-none">
-                            <option value="+966">+966 (السعودية)</option>
-                            <option value="+20">+20 (مصر)</option>
-                            <option value="+90">+90 (تركيا)</option>
-                            <option value="+92">+92 (باكستان)</option>
-                        </select>
-                    </div>
-                    <div class="col-span-2">
-                        <label class="block font-bold text-gray-700 mb-1">رقم الجوال</label>
-                        <input id="regPhone" type="tel" class="w-full border rounded-lg p-2.5 outline-none" required>
-                    </div>
-                </div>
-                <div>
-                    <label class="block font-bold text-gray-700 mb-1">نوع التسجيل</label>
-                    <select id="regRole" class="w-full border rounded-lg p-2.5 outline-none font-bold text-emerald-800">
-                        <option value="external_agent">وكيل خارجي</option>
-                        <option value="transport_broker">وسيط نقل</option>
-                    </select>
-                </div>
+    <!-- الشاشة الثانية: قائمة المجموعات -->
+    <section id="groups-view" class="view-section hidden">
+      <h2 class="text-2xl font-bold mb-4">إدارة المجموعات</h2>
+      <div class="bg-white rounded-lg shadow overflow-hidden">
+        <table class="w-full text-right border-collapse">
+          <thead class="bg-gray-100 border-b">
+            <tr>
+              <th class="p-3">رقم المجموعة</th>
+              <th class="p-3">اسم المشرف</th>
+              <th class="p-3">عدد المعتمرين</th>
+            </tr>
+          </thead>
+          <tbody id="groupsTableBody">
+            <!-- تُحمل البيانات هنا ديناميكياً -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
 
-                <div class="pt-3 flex justify-end gap-2">
-                    <button type="button" onclick="closeModal('registerModal')" class="px-4 py-2 border rounded-lg text-gray-600 font-bold">إلغاء</button>
-                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold">إرسال الطلب</button>
-                </div>
-            </form>
+  <!-- النافذة المنبثقة: إضافة مجموعة -->
+  <div id="addGroupModal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-lg max-w-md w-full p-6 shadow-xl">
+      <h3 class="text-xl font-bold mb-4">إضافة مجموعة جديدة</h3>
+      <form id="addGroupForm" onsubmit="handleCreateGroup(event)" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium mb-1">رقم المجموعة</label>
+          <input type="text" id="groupNumber" required class="w-full border rounded p-2 focus:ring-2 focus:ring-indigo-500">
         </div>
-    </div>
-
-    <!-- Modal: تسجيل الدخول -->
-    <div id="loginModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl">
-            <div class="flex justify-between items-center border-b pb-3">
-                <h3 class="font-bold text-lg text-gray-800">تسجيل الدخول</h3>
-                <button onclick="closeModal('loginModal')" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
-            </div>
-            
-            <form class="space-y-3 text-sm" onsubmit="event.preventDefault(); handleLogin(document.getElementById('loginEmail').value, document.getElementById('loginPassword').value);">
-                <div>
-                    <label class="block font-bold text-gray-700 mb-1">البريد الإلكتروني</label>
-                    <input id="loginEmail" type="email" class="w-full border rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-emerald-500" required>
-                </div>
-                <div>
-                    <label class="block font-bold text-gray-700 mb-1">كلمة المرور</label>
-                    <input id="loginPassword" type="password" class="w-full border rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-emerald-500" required>
-                </div>
-
-                <div class="pt-3 flex justify-end gap-2">
-                    <button type="button" onclick="closeModal('loginModal')" class="px-4 py-2 border rounded-lg text-gray-600 font-bold">إلغاء</button>
-                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold">دخول</button>
-                </div>
-            </form>
+        <div>
+          <label class="block text-sm font-medium mb-1">اسم المشرف</label>
+          <input type="text" id="supervisorName" required class="w-full border rounded p-2 focus:ring-2 focus:ring-indigo-500">
         </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">عدد المعتمرين</label>
+          <input type="number" id="pilgrimsCount" required class="w-full border rounded p-2 focus:ring-2 focus:ring-indigo-500">
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('addGroupModal')" class="px-4 py-2 border rounded hover:bg-gray-100">إلغاء</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700">حفظ</button>
+        </div>
+      </form>
     </div>
+  </div>
 
+  <!-- السكربت الرئيسي لتشغيل النظام والاتصال بـ Supabase -->
+  <script>
+    // 1. إعدادات الربط (تم تعديل URL لحذف /rest/v1/)
+    const SUPABASE_URL = 'https://ykixpirgaglawuyatoyq.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_oDnRJT2VNVr68vqxiBnXyw_XZFECtSS';
 
-    <!-- ==================== كود JAVASCRIPT المدمج ==================== -->
-    <script>
-        // 1. التهيئة وإعداد العميل (قم باستبدال المفاتيح بروابط مشروعك)
-        const SUPABASE_URL = 'https://ykixpirgaglawuyatoyq.supabase.co/rest/v1/';
-        const SUPABASE_ANON_KEY = 'sb_publishable_oDnRJT2VNVr68vqxiBnXyw_XZFECtSS';
+    // 2. إنشاء العميل باسم supabaseClient تجنباً لخطأ Identifier Error
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-        const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // 3. دوال التحكم بالواجهة (تعمل في النطاق العام للارتباط بـ onclick)
+    function openModal(modalId) {
+      const modal = document.getElementById(modalId);
+      if (modal) modal.classList.remove('hidden');
+    }
 
-        let currentUser = null;
-        let currentProfile = null;
+    function closeModal(modalId) {
+      const modal = document.getElementById(modalId);
+      if (modal) modal.classList.add('hidden');
+    }
 
-        // 2. الفحص الأولي للانتساب
-        document.addEventListener('DOMContentLoaded', async () => {
-            await checkSession();
-        });
+    function switchView(viewId) {
+      document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById(viewId);
+      if (target) target.classList.remove('hidden');
+    }
 
-        async function checkSession() {
-            const { data: { session } } = await supabase.auth.getSession();
-            
-            if (session && session.user) {
-                currentUser = session.user;
-                document.getElementById('authButtons').classList.add('hidden');
-                document.getElementById('logoutBtn').classList.remove('hidden');
-                await fetchUserProfile(currentUser.id);
-                setupRealtimeSubscriptions();
-            } else {
-                document.getElementById('authButtons').classList.remove('hidden');
-                document.getElementById('logoutBtn').classList.add('hidden');
-            }
-        }
+    // 4. جلب المجموعات من Supabase
+    async function fetchGroups() {
+      const { data, error } = await supabaseClient
+        .from('groups')
+        .select('*');
 
-        // جلب الملف الشخصي
-        async function fetchUserProfile(userId) {
-            const { data, error } = await supabase
-                .from('profiles')
-                .select('*')
-                .eq('id', userId)
-                .single();
+      if (error) {
+        console.error('خطأ أثناء جلب البيانات:', error.message);
+        return;
+      }
 
-            if (error) {
-                console.error('خطأ في جلب بيانات الملف الشخصي:', error.message);
-                return;
-            }
+      const tableBody = document.getElementById('groupsTableBody');
+      const countEl = document.getElementById('totalGroupsCount');
+      
+      if (countEl) countEl.innerText = data.length;
+      if (!tableBody) return;
 
-            currentProfile = data;
-            updateUIBasedOnRole(currentProfile);
-        }
+      tableBody.innerHTML = '';
+      data.forEach(group => {
+        tableBody.innerHTML += `
+          <tr class="border-b hover:bg-gray-50">
+            <td class="p-3 font-medium">${group.group_number || group.groupNumber || '-'}</td>
+            <td class="p-3">${group.supervisor_name || group.supervisorName || '-'}</td>
+            <td class="p-3">${group.pilgrims_count || group.pilgrimsCount || 0}</td>
+          </tr>
+        `;
+      });
+    }
 
-        // تحديث الواجهة بحسب الدور
-        function updateUIBasedOnRole(profile) {
-            if (profile.status !== 'approved' && profile.role !== 'admin') {
-                alert('حسابك قيد المراجعة والموافقة من قبل الإدارة.');
-                return;
-            }
+    // 5. إضافة مجموعة جديدة إلى Supabase
+    async function handleCreateGroup(event) {
+      event.preventDefault();
+      
+      const groupNumber = document.getElementById('groupNumber').value;
+      const supervisorName = document.getElementById('supervisorName').value;
+      const pilgrimsCount = parseInt(document.getElementById('pilgrimsCount').value);
 
-            if (profile.role === 'external_agent') {
-                switchView('agent');
-                loadAgentGroups();
-            } else if (profile.role === 'transport_broker') {
-                switchView('transporter');
-            } else if (profile.role === 'admin') {
-                switchView('admin');
-            }
-        }
+      const { data, error } = await supabaseClient
+        .from('groups')
+        .insert([
+          { 
+            group_number: groupNumber, 
+            supervisor_name: supervisorName, 
+            pilgrims_count: pilgrimsCount 
+          }
+        ]);
 
-        // 3. إنشاء حساب جديد
-        async function handleRegister(event) {
-            event.preventDefault();
+      if (error) {
+        alert('حدث خطأ أثناء الحفظ: ' + error.message);
+        console.error(error);
+      } else {
+        alert('تم حفظ المجموعة بنجاح!');
+        document.getElementById('addGroupForm').reset();
+        closeModal('addGroupModal');
+        fetchGroups(); // إعادة تحميل القائمة
+      }
+    }
 
-            const email = document.getElementById('regEmail').value;
-            const password = document.getElementById('regPassword').value;
-            const companyName = document.getElementById('regCompanyName').value;
-            const phone = document.getElementById('regPhone').value;
-            const countryCode = document.getElementById('regCountryCode').value;
-            const role = document.getElementById('regRole').value;
-
-            const { data, error } = await supabase.auth.signUp({
-                email: email,
-                password: password,
-                options: {
-                    data: {
-                        company_name: companyName,
-                        phone: phone,
-                        country_code: countryCode,
-                        role: role
-                    }
-                }
-            });
-
-            if (error) {
-                alert('حدث خطأ أثناء التسجيل: ' + error.message);
-            } else {
-                alert('تم تقديم طلب التسجيل بنجاح! حسابك قيد موافقة الإدارة.');
-                closeModal('registerModal');
-            }
-        }
-
-        // 4. تسجيل الدخول
-        async function handleLogin(email, password) {
-            const { data, error } = await supabase.auth.signInWithPassword({
-                email: email,
-                password: password
-            });
-
-            if (error) {
-                alert('بيانات الدخول غير صحيحة: ' + error.message);
-            } else {
-                closeModal('loginModal');
-                currentUser = data.user;
-                await checkSession();
-            }
-        }
-
-        // تسجيل الخروج
-        async function handleLogout() {
-            await supabase.auth.signOut();
-            window.location.reload();
-        }
-
-        // 5. إدارة المجموعات
-        async function loadAgentGroups() {
-            const tableBody = document.getElementById('groupsTableBody');
-            if (!tableBody) return;
-
-            tableBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center">جاري تحميل البيانات...</td></tr>';
-
-            const { data: groups, error } = await supabase
-                .from('groups')
-                .select(`
-                    *,
-                    transport_requests (
-                        id,
-                        status,
-                        transport_broker_id,
-                        profiles:transport_broker_id (company_name)
-                    )
-                `)
-                .order('created_at', { ascending: false });
-
-            if (error) {
-                console.error('خطأ في جلب المجموعات:', error.message);
-                tableBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-red-500">فشل تحميل البيانات</td></tr>';
-                return;
-            }
-
-            if (groups.length === 0) {
-                tableBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-gray-500">لا توجد مجموعات مضافة بعد.</td></tr>';
-                return;
-            }
-
-            tableBody.innerHTML = groups.map(group => {
-                const transport = group.transport_requests?.[0];
-                let statusBadge = '<span class="bg-amber-100 text-amber-800 text-xs px-2.5 py-1 rounded-full font-semibold">بانتظار بيانات النقل</span>';
-
-                if (transport && transport.status === 'transport_provided') {
-                    const companyName = transport.profiles?.company_name || 'وسيط النقل';
-                    statusBadge = `<span class="bg-emerald-100 text-emerald-800 text-xs px-2.5 py-1 rounded-full font-semibold"><i class="fa-solid fa-check"></i> تم توفير النقل (${companyName})</span>`;
-                }
-
-                return `
-                    <tr class="hover:bg-gray-50 transition">
-                        <td class="p-4 font-bold text-emerald-800">#${escapeHtml(group.group_number)}</td>
-                        <td class="p-4">${group.pilgrims_count} معتمر (${group.buses_count || 1} حافلة)</td>
-                        <td class="p-4">${escapeHtml(group.supervisor_name)}<br><span class="text-xs text-gray-400 dir-ltr flex">${escapeHtml(group.supervisor_phone)}</span></td>
-                        <td class="p-4"><span class="text-xs bg-gray-100 px-1.5 py-0.5 rounded">مكة:</span> ${escapeHtml(group.makkah_hotel || '-')}<br><span class="text-xs bg-gray-100 px-1.5 py-0.5 rounded">المدينة:</span> ${escapeHtml(group.madinah_hotel || '-')}</td>
-                        <td class="p-4">${statusBadge}</td>
-                        <td class="p-4 text-center">
-                            <div class="flex items-center justify-center gap-1">
-                                <button onclick="deleteGroup('${group.id}')" title="حذف" class="p-2 text-gray-400 hover:text-red-600 hover:bg-gray-50 rounded-lg"><i class="fa-solid fa-trash"></i></button>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-        }
-
-        // إضافة مجموعة
-        async function handleAddGroup(event) {
-            event.preventDefault();
-
-            const groupData = {
-                agent_id: currentUser.id,
-                group_number: document.getElementById('groupNumber').value,
-                pilgrims_count: parseInt(document.getElementById('pilgrimsCount').value),
-                supervisor_name: document.getElementById('supervisorName').value,
-                supervisor_phone: document.getElementById('supervisorPhone').value,
-                makkah_hotel: document.getElementById('makkahHotel').value,
-                madinah_hotel: document.getElementById('madinahHotel').value
-            };
-
-            const { error } = await supabase.from('groups').insert([groupData]);
-
-            if (error) {
-                alert('فشل إضافة المجموعة: ' + error.message);
-            } else {
-                alert('تمت إضافة المجموعة بنجاح!');
-                closeModal('addGroupModal');
-                loadAgentGroups();
-            }
-        }
-
-        // حذف مجموعة
-        async function deleteGroup(groupId) {
-            if (!confirm('هل أنت تأكد من رغبتك في حذف هذه المجموعة؟')) return;
-
-            const { error } = await supabase.from('groups').delete().eq('id', groupId);
-
-            if (error) {
-                alert('حدث خطأ أثناء الحذف: ' + error.message);
-            } else {
-                loadAgentGroups();
-            }
-        }
-
-        // 6. التبديل النظري للواجهات
-        function switchView(viewRole) {
-            document.getElementById('agentView').classList.add('hidden');
-            document.getElementById('transporterView').classList.add('hidden');
-            document.getElementById('adminView').classList.add('hidden');
-
-            const badge = document.getElementById('roleBadge');
-
-            if (viewRole === 'agent') {
-                document.getElementById('agentView').classList.remove('hidden');
-                badge.innerText = 'الوكيل الخارجي';
-            } else if (viewRole === 'transporter') {
-                document.getElementById('transporterView').classList.remove('hidden');
-                badge.innerText = 'وسيط النقل';
-            } else if (viewRole === 'admin') {
-                document.getElementById('adminView').classList.remove('hidden');
-                badge.innerText = 'مدير النظام';
-            }
-        }
-
-        // 7. إدارة النوافذ المنبثقة
-        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
-        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
-
-        // الاستماع المباشر للبيانات
-        function setupRealtimeSubscriptions() {
-            supabase
-                .channel('schema-db-changes')
-                .on('postgres_changes', { event: '*', schema: 'public', table: 'transport_requests' }, () => {
-                    if (currentProfile?.role === 'external_agent') loadAgentGroups();
-                })
-                .subscribe();
-        }
-
-        function escapeHtml(str) {
-            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        }
-    </script>
+    // تشغيل عند تحميل الصفحة أول مرة
+    document.addEventListener('DOMContentLoaded', () => {
+      fetchGroups();
+    });
+  </script>
 </body>
 </html>
