@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة عمليات العمرة</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts Cairo -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Supabase JS Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        body { font-family: 'Cairo', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col">
+
+    <!-- Navbar / شريط الملاحة العلوي -->
+    <header class="bg-emerald-800 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-3 space-x-reverse">
+                <i class="fa-solid font-bold text-2xl text-emerald-300 fa-kaaba"></i>
+                <h1 class="text-xl font-bold tracking-wide">منصة إدارة عمليات العمرة</h1>
+            </div>
+            
+            <div class="flex items-center space-x-4 space-x-reverse">
+                <!-- شارة الدور الحالية (تجريبي) -->
+                <span id="roleBadge" class="bg-emerald-600 text-emerald-100 text-xs px-3 py-1 rounded-full font-semibold border border-emerald-500">
+                    الوكيل الخارجي
+                </span>
+
+                <!-- قائمة التنبيهات -->
+                <button class="relative p-2 hover:bg-emerald-700 rounded-full transition" title="التنبيهات">
+                    <i class="fa-regular fa-bell text-lg"></i>
+                    <span class="absolute top-1 right-1 bg-amber-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">3</span>
+                </button>
+
+                <!-- محول اللغة -->
+                <button onclick="toggleLanguage()" class="text-xs bg-emerald-900/60 hover:bg-emerald-900 px-3 py-1.5 rounded-lg border border-emerald-600 flex items-center gap-1">
+                    <i class="fa-solid fa-globe"></i>
+                    <span id="langText">English</span>
+                </button>
+
+                <!-- تسجيل الخروج -->
+                <button class="text-xs bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg font-semibold transition">
+                    خروج
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- شريط المحاكاة للتنقل بين الأدوار (لأغراض المعاينة والتطوير) -->
+    <div class="bg-amber-100 border-b border-amber-200 px-4 py-2 text-xs text-amber-900 flex justify-between items-center">
+        <span><i class="fa-solid fa-vial"></i> <strong>وضع المعاينة:</strong> يمكنك التنقل بين الشاشات لمعاينة طريقة عمل كل واجهة:</span>
+        <div class="flex gap-2">
+            <button onclick="switchView('agent')" class="bg-amber-200 hover:bg-amber-300 px-2 py-1 rounded font-bold">واجهة الوكيل</button>
+            <button onclick="switchView('transporter')" class="bg-amber-200 hover:bg-amber-300 px-2 py-1 rounded font-bold">واجهة وسيط النقل</button>
+            <button onclick="switchView('admin')" class="bg-amber-200 hover:bg-amber-300 px-2 py-1 rounded font-bold">واجهة الإدارة</button>
+        </div>
+    </div>
+
+    <!-- Main Container / المحتوى الرئيسي -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6">
+
+        <!-- ==================== 1. واجهة الوكيل الخارجي ==================== -->
+        <section id="agentView" class="space-y-6">
+            <!-- الهيدر والإجراءات -->
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-800">قائمة المجموعات المضافة</h2>
+                    <p class="text-gray-500 text-sm">إدارة وتتبع مجموعات المعتمرين وطلبات التنقل الخاصة بك</p>
+                </div>
+                <button onclick="openModal('addGroupModal')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-lg font-bold shadow-md hover:shadow-lg transition flex items-center gap-2">
+                    <i class="fa-solid fa-plus"></i> إضافة مجموعة جديدة
+                </button>
+            </div>
+
+            <!-- جدول المجموعات -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right text-sm">
+                        <thead class="bg-gray-50 border-b border-gray-200 text-gray-600 font-bold">
+                            <tr>
+                                <th class="p-4">رقم المجموعة</th>
+                                <th class="p-4">عدد المعتمرين</th>
+                                <th class="p-4">المشرف والجوال</th>
+                                <th class="p-4">فنطوق مكة / المدينة</th>
+                                <th class="p-4">شركة النقل والتفاصيل</th>
+                                <th class="p-4 text-center">الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <!-- عينة لسطر مجموعة معتمرين -->
+                            <tr class="hover:bg-gray-50/80 transition">
+                                <td class="p-4 font-bold text-emerald-800">#GRP-1045</td>
+                                <td class="p-4">45 معتمر (1 حافلة)</td>
+                                <td class="p-4">أحمد محمود<br><span class="text-xs text-gray-400 dir-ltr inline-block">+966 50 123 4567</span></td>
+                                <td class="p-4"><span class="text-xs bg-gray-100 px-2 py-0.5 rounded">مكة:</span> أبراج التيسير<br><span class="text-xs bg-gray-100 px-2 py-0.5 rounded">المدينة:</span> فندق الشهد</td>
+                                <td class="p-4">
+                                    <span class="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
+                                        <i class="fa-solid fa-check"></i> تم توفير النقل (شركة القائد)
+                                    </span>
+                                </td>
+                                <td class="p-4">
+                                    <div class="flex items-center justify-center gap-2">
+                                        <button onclick="openModal('addTransportModal')" title="إضافة طلب تنقل" class="p-2 text-indigo-600 hover:bg-indigo-50 rounded-lg"><i class="fa-solid fa-bus"></i></button>
+                                        <button title="تحميل PDF" class="p-2 text-red-600 hover:bg-red-50 rounded-lg"><i class="fa-solid fa-file-pdf"></i></button>
+                                        <button title="تعديل" class="p-2 text-amber-600 hover:bg-amber-50 rounded-lg"><i class="fa-solid fa-pen"></i></button>
+                                        <button title="حذف" class="p-2 text-gray-400 hover:text-red-600 hover:bg-gray-50 rounded-lg"><i class="fa-solid fa-trash"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. واجهة وسيط النقل ==================== -->
+        <section id="transporterView" class="space-y-6 hidden">
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                <h2 class="text-xl font-bold text-gray-800">طلبات التنقل الموجهة لشركتكم</h2>
+                <p class="text-gray-500 text-sm">قم بتعيين الحافلات والسائقين للطلبات الموكلة إليكم</p>
+            </div>
+
+            <!-- بطاقات طلبات النقل معلقة وتأكيدها -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-white p-5 rounded-xl border border-amber-200 shadow-sm relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-2 h-full bg-amber-400"></div>
+                    <div class="flex justify-between items-start mb-3">
+                        <div>
+                            <span class="text-xs bg-amber-100 text-amber-800 font-bold px-2.5 py-1 rounded-md">بانتظار توفير النقل</span>
+                            <h3 class="font-bold text-lg text-gray-800 mt-1">مجموعة #GRP-1048</h3>
+                        </div>
+                        <span class="text-xs text-gray-400">16 أغسطس 2026</span>
+                    </div>
+                    <div class="text-sm space-y-1 text-gray-600 mb-4 bg-gray-50 p-3 rounded-lg">
+                        <p><strong>الوجهة:</strong> من مطار جدة إلى مكة المكرمة</p>
+                        <p><strong>التاريخ والوقت:</strong> 2026-08-18 (14:30)</p>
+                        <p><strong>عدد المعتمرين:</strong> 50 معتمر</p>
+                    </div>
+
+                    <button onclick="openModal('fillTransportDetailsModal')" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg transition text-sm">
+                        تحديد بيانات المركبة والسائق
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 3. واجهة الإدارة (Admin) ==================== -->
+        <section id="adminView" class="space-y-6 hidden">
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                <h2 class="text-xl font-bold text-gray-800">لوحة التحكم والموافقات</h2>
+                <p class="text-gray-500 text-sm">إدارة صلاحيات المستخدمين والرقابة الشاملة على المجموعات</p>
+            </div>
+
+            <!-- جدول المستخدمين والموافقات -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="p-4 border-b border-gray-100 font-bold text-gray-700">طلبات الحسابات والتسجيل الجديد</div>
+                <table class="w-full text-right text-sm">
+                    <thead class="bg-gray-50 border-b border-gray-200 text-gray-600">
+                        <tr>
+                            <th class="p-4">اسم الشركة</th>
+                            <th class="p-4">البريد والجوال</th>
+                            <th class="p-4">نوع الحساب المطلوبة</th>
+                            <th class="p-4">الحالة</th>
+                            <th class="p-4 text-center">التحكم</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <tr>
+                            <td class="p-4 font-bold">شركة المدار للسياحة</td>
+                            <td class="p-4">info@almadar.com<br><span class="text-xs text-gray-400 dir-ltr inline-block">+20 100 123 4567</span></td>
+                            <td class="p-4"><span class="bg-blue-50 text-blue-700 text-xs px-2.5 py-1 rounded font-semibold">وكيل خارجي</span></td>
+                            <td class="p-4"><span class="bg-amber-50 text-amber-600 text-xs px-2.5 py-1 rounded font-semibold">قيد الانتظار</span></td>
+                            <td class="p-4 text-center space-x-2 space-x-reverse">
+                                <button class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1 rounded text-xs font-bold">موافقة</button>
+                                <button class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-3 py-1 rounded text-xs font-bold">رفض</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal: إضافة مجموعة جديدة (للغالبي للوكيل) -->
+    <div id="addGroupModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
+            <div class="flex justify-between items-center border-b pb-3">
+                <h3 class="font-bold text-lg text-gray-800">إضافة مجموعة جديدة</h3>
+                <button onclick="closeModal('addGroupModal')" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            
+            <form class="space-y-3 text-sm" onsubmit="event.preventDefault(); closeModal('addGroupModal');">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-gray-700 mb-1">رقم المجموعة</label>
+                        <input type="text" placeholder="مثال: GRP-1049" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none" required>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-gray-700 mb-1">عدد المعتمرين</label>
+                        <input type="number" placeholder="45" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none" required>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-gray-700 mb-1">اسم المشرف</label>
+                        <input type="text" placeholder="اسم مشرف الرحلة" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none" required>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-gray-700 mb-1">جوال المشرف</label>
+                        <input type="tel" placeholder="+966..." class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none" required>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-gray-700 mb-1">فندق مكة المكرمة</label>
+                        <input type="text" placeholder="اسم الفندق" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-gray-700 mb-1">فندق المدينة المنورة</label>
+                        <input type="text" placeholder="اسم الفندق" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="pt-3 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('addGroupModal')" class="px-4 py-2 border rounded-lg text-gray-600 font-bold">إلغاء</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold">حفظ المجموعة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- JavaScript التفاعلي -->
+    <script>
+        // التهيئة الابتدائية لـ Supabase (سندخل المفاتيح لاحقاً)
+        // const SUPABASE_URL = 'https://YOUR-SUPABASE-ID.supabase.co';
+        // const SUPABASE_KEY = 'YOUR-ANON-KEY';
+        // const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // التبديل بين شاشات المعاينة
+        function switchView(viewRole) {
+            document.getElementById('agentView').classList.add('hidden');
+            document.getElementById('transporterView').classList.add('hidden');
+            document.getElementById('adminView').classList.add('hidden');
+
+            const badge = document.getElementById('roleBadge');
+
+            if (viewRole === 'agent') {
+                document.getElementById('agentView').classList.remove('hidden');
+                badge.innerText = 'الوكيل الخارجي';
+            } else if (viewRole === 'transporter') {
+                document.getElementById('transporterView').classList.remove('hidden');
+                badge.innerText = 'وسيط النقل';
+            } else if (viewRole === 'admin') {
+                document.getElementById('adminView').classList.remove('hidden');
+                badge.innerText = 'مدير النظام';
+            }
+        }
+
+        // فتح وإغلاق النوافذ المنبثقة (Modals)
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        // محاكاة تحويل اللغة
+        let currentLang = 'ar';
+        function toggleLanguage() {
+            currentLang = currentLang === 'ar' ? 'en' : 'ar';
+            document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+            document.getElementById('langText').innerText = currentLang === 'ar' ? 'English' : 'العربية';
+        }
+    </script>
+</body>
+</html>
