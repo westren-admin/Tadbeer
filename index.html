@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>نظام تدبير - إدارة المجموعات</title>
+  <title>منصة تدبير - إدارة المجموعات</title>
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -35,7 +35,7 @@
       </div>
     </section>
 
-    <!-- الشاشة الثانية: قائمة المجموعات -->
+    <!-- الشاشة الثانية: إدارة المجموعات -->
     <section id="groups-view" class="view-section hidden">
       <h2 class="text-2xl font-bold mb-4">إدارة المجموعات</h2>
       <div class="bg-white rounded-lg shadow overflow-hidden">
@@ -48,7 +48,7 @@
             </tr>
           </thead>
           <tbody id="groupsTableBody">
-            <!-- تُحمل البيانات هنا ديناميكياً -->
+            <!-- يتم تحميل البيانات ديناميكياً -->
           </tbody>
         </table>
       </div>
@@ -80,63 +80,71 @@
     </div>
   </div>
 
-  <!-- السكربت الرئيسي لتشغيل النظام والاتصال بـ Supabase -->
+  <!-- الكود البرمجي الرئيسي -->
   <script>
-    // 1. إعدادات الربط (تم تعديل URL لحذف /rest/v1/)
+    // 1. رابط قاعدة البيانات ومفتاح الوصول (تصحيح الرابط بدون /rest/v1/)
     const SUPABASE_URL = 'https://ykixpirgaglawuyatoyq.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_oDnRJT2VNVr68vqxiBnXyw_XZFECtSS';
 
-    // 2. إنشاء العميل باسم supabaseClient تجنباً لخطأ Identifier Error
+    // 2. إنشاء عميل Supabase باسم متغيّر مختلف لتجنب تضارب التسمية (SyntaxError)
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // 3. دوال التحكم بالواجهة (تعمل في النطاق العام للارتباط بـ onclick)
-    function openModal(modalId) {
+    // 3. ربط دوال النوافذ والشاشات بكائن window لضمان عمل أزرار onclick دون أخطاء
+    window.openModal = function(modalId) {
       const modal = document.getElementById(modalId);
       if (modal) modal.classList.remove('hidden');
-    }
+    };
 
-    function closeModal(modalId) {
+    window.closeModal = function(modalId) {
       const modal = document.getElementById(modalId);
       if (modal) modal.classList.add('hidden');
-    }
+    };
 
-    function switchView(viewId) {
+    window.switchView = function(viewId) {
       document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
       const target = document.getElementById(viewId);
       if (target) target.classList.remove('hidden');
-    }
+    };
 
-    // 4. جلب المجموعات من Supabase
-    async function fetchGroups() {
-      const { data, error } = await supabaseClient
-        .from('groups')
-        .select('*');
+    // 4. دالة جلب بيانات المجموعات من Supabase
+    window.fetchGroups = async function() {
+      try {
+        const { data, error } = await supabaseClient
+          .from('groups')
+          .select('*');
 
-      if (error) {
-        console.error('خطأ أثناء جلب البيانات:', error.message);
-        return;
+        if (error) {
+          console.error('خطأ في جلب البيانات:', error.message);
+          return;
+        }
+
+        const tableBody = document.getElementById('groupsTableBody');
+        const countEl = document.getElementById('totalGroupsCount');
+        
+        if (countEl) countEl.innerText = data ? data.length : 0;
+        if (!tableBody) return;
+
+        tableBody.innerHTML = '';
+        if (data && data.length > 0) {
+          data.forEach(group => {
+            tableBody.innerHTML += `
+              <tr class="border-b hover:bg-gray-50">
+                <td class="p-3 font-medium">${group.group_number || group.groupNumber || '-'}</td>
+                <td class="p-3">${group.supervisor_name || group.supervisorName || '-'}</td>
+                <td class="p-3">${group.pilgrims_count || group.pilgrimsCount || 0}</td>
+              </tr>
+            `;
+          });
+        } else {
+          tableBody.innerHTML = `<tr><td colspan="3" class="p-4 text-center text-gray-500">لا توجد مجموعات حالياً</td></tr>`;
+        }
+      } catch (err) {
+        console.error('خطأ غير متوقع:', err);
       }
+    };
 
-      const tableBody = document.getElementById('groupsTableBody');
-      const countEl = document.getElementById('totalGroupsCount');
-      
-      if (countEl) countEl.innerText = data.length;
-      if (!tableBody) return;
-
-      tableBody.innerHTML = '';
-      data.forEach(group => {
-        tableBody.innerHTML += `
-          <tr class="border-b hover:bg-gray-50">
-            <td class="p-3 font-medium">${group.group_number || group.groupNumber || '-'}</td>
-            <td class="p-3">${group.supervisor_name || group.supervisorName || '-'}</td>
-            <td class="p-3">${group.pilgrims_count || group.pilgrimsCount || 0}</td>
-          </tr>
-        `;
-      });
-    }
-
-    // 5. إضافة مجموعة جديدة إلى Supabase
-    async function handleCreateGroup(event) {
+    // 5. دالة إضافة مجموعة جديدة إلى Supabase
+    window.handleCreateGroup = async function(event) {
       event.preventDefault();
       
       const groupNumber = document.getElementById('groupNumber').value;
@@ -160,11 +168,11 @@
         alert('تم حفظ المجموعة بنجاح!');
         document.getElementById('addGroupForm').reset();
         closeModal('addGroupModal');
-        fetchGroups(); // إعادة تحميل القائمة
+        fetchGroups();
       }
-    }
+    };
 
-    // تشغيل عند تحميل الصفحة أول مرة
+    // تشغيل جلب البيانات عند فتح الصفحة
     document.addEventListener('DOMContentLoaded', () => {
       fetchGroups();
     });
