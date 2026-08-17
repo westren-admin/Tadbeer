@@ -3,382 +3,322 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>منصة إدارة عمليات العمرة</title>
-    <!-- Tailwind CSS -->
+    <title>منصة تدبير - إدارة المعتمرين والنقل</title>
+    <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts Cairo -->
+    <!-- خط القاهرة Cairo -->
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-    <!-- FontAwesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Supabase JS Client -->
+    <!-- Supabase JS Client v2 CDN -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
+    
     <style>
-        body { font-family: 'Cairo', sans-serif; }
+        body {
+            font-family: 'Cairo', sans-serif;
+        }
     </style>
 </head>
-<body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col">
+<body class="bg-gray-100 text-gray-800 min-h-screen flex flex-col">
 
-    <!-- Header / شريط الملاحة العلوي -->
-    <header class="bg-emerald-800 text-white shadow-lg sticky top-0 z-40">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+    <!-- شريط العناوين العلوية Navbar -->
+    <header class="bg-emerald-900 text-white shadow-md sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
             <div class="flex items-center space-x-3 space-x-reverse">
-                <i class="fa-solid font-bold text-2xl text-emerald-300 fa-kaaba"></i>
-                <h1 class="text-xl font-bold tracking-wide">منصة إدارة عمليات العمرة</h1>
-            </div>
-            
-            <div class="flex items-center space-x-4 space-x-reverse">
-                <!-- شارة الدور الحالي -->
-                <span id="roleBadge" class="bg-emerald-600 text-emerald-100 text-xs px-3 py-1 rounded-full font-semibold border border-emerald-500">
-                    الوكيل الخارجي
-                </span>
-
-                <!-- زر التسجيل / الدخول إذا لم يكن مسجلاً -->
-                <div id="authButtons" class="flex gap-2">
-                    <button onclick="openModal('loginModal')" class="text-xs bg-emerald-700 hover:bg-emerald-600 px-3 py-1.5 rounded-lg font-semibold transition">دخول</button>
-                    <button onclick="openModal('registerModal')" class="text-xs bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg font-semibold transition">تسجيل جديد</button>
+                <div class="bg-emerald-700 p-2 rounded-lg text-emerald-100 font-bold text-xl">
+                    🕋 منصة تدبير
                 </div>
+                <span class="text-xs bg-emerald-800 px-2.5 py-1 rounded-full text-emerald-200">إدارة المعتمرين والنقل</span>
+            </div>
 
-                <!-- زر الخروج (يظهر بعد التسجيل) -->
-                <button id="logoutBtn" onclick="handleLogout()" class="text-xs bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg font-semibold transition hidden">
-                    خروج
-                </button>
+            <!-- معلومات المستخدم وأزرار الحساب -->
+            <div id="auth-section" class="flex items-center gap-3">
+                <!-- ينشأ ديناميكياً بواسطة JavaScript -->
+                <button onclick="openModal('login-modal')" class="text-sm bg-emerald-800 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-md transition">تسجيل الدخول</button>
+                <button onclick="openModal('signup-modal')" class="text-sm bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-md font-semibold transition">إنشاء حساب جديد</button>
             </div>
         </div>
     </header>
 
-    <!-- شريط المعاينة السريعة والتنقل بين الأدوار -->
-    <div class="bg-amber-100 border-b border-amber-200 px-4 py-2 text-xs text-amber-900 flex justify-between items-center">
-        <span><i class="fa-solid fa-vial"></i> <strong>وضع المعاينة:</strong> يمكنك التنقل بين الواجهات لاختبار التصميم:</span>
-        <div class="flex gap-2">
-            <button onclick="switchView('agent')" class="bg-amber-200 hover:bg-amber-300 px-2 py-1 rounded font-bold">واجهة الوكيل</button>
-            <button onclick="switchView('transporter')" class="bg-amber-200 hover:bg-amber-300 px-2 py-1 rounded font-bold">واجهة وسيط النقل</button>
-            <button onclick="switchView('admin')" class="bg-amber-200 hover:bg-amber-300 px-2 py-1 rounded font-bold">واجهة الإدارة</button>
+    <!-- المحتوى الرئيسي Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+        
+        <!-- التنبيهات والأخطاء -->
+        <div id="toast-container" class="mb-4 hidden"></div>
+
+        <!-- ملخص وإحصائيات سريعة Dashboard Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+                <div class="text-gray-500 text-sm font-semibold">إجمالي المجموعات</div>
+                <div id="stat-total-groups" class="text-2xl font-bold text-emerald-800 mt-1">0</div>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+                <div class="text-gray-500 text-sm font-semibold">إجمالي المعتمرين</div>
+                <div id="stat-total-pilgrims" class="text-2xl font-bold text-emerald-800 mt-1">0</div>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+                <div class="text-gray-500 text-sm font-semibold">حالة الحساب الحالي</div>
+                <div id="stat-user-role" class="text-base font-bold text-gray-700 mt-1">زائر</div>
+            </div>
         </div>
-    </div>
 
-    <!-- المحتوى الرئيسي -->
-    <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6">
-
-        <!-- ==================== 1. واجهة الوكيل الخارجي ==================== -->
-        <section id="agentView" class="space-y-6">
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+        <!-- شريط الإجراءات والجدول -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="p-4 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h2 class="text-xl font-bold text-gray-800">قائمة المجموعات المضافة</h2>
-                    <p class="text-gray-500 text-sm">إدارة وتتبع مجموعات المعتمرين وطلبات التنقل الخاصة بك</p>
+                    <h2 class="text-lg font-bold text-gray-800">قائمة المجموعات المضافة</h2>
+                    <p class="text-xs text-gray-500">إدارة وتتبع مجموعات المعتمرين طلبات التنقل الخاصة بك</p>
                 </div>
-                <button onclick="openModal('addGroupModal')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-lg font-bold shadow-md hover:shadow-lg transition flex items-center gap-2">
-                    <i class="fa-solid fa-plus"></i> إضافة مجموعة جديدة
-                </button>
-            </div>
-
-            <!-- جدول المجموعات -->
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-right text-sm">
-                        <thead class="bg-gray-50 border-b border-gray-200 text-gray-600 font-bold">
-                            <tr>
-                                <th class="p-4">رقم المجموعة</th>
-                                <th class="p-4">عدد المعتمرين</th>
-                                <th class="p-4">المشرف والجوال</th>
-                                <th class="p-4">فندق مكة / المدينة</th>
-                                <th class="p-4">شركة النقل والتفاصيل</th>
-                                <th class="p-4 text-center">الإجراءات</th>
-                            </tr>
-                        </thead>
-                        <tbody id="groupsTableBody" class="divide-y divide-gray-100">
-                            <tr>
-                                <td colspan="6" class="p-4 text-center text-gray-400">جاري تحميل المجموعات...</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <div class="flex items-center gap-2">
+                    <button onclick="fetchGroups()" class="bg-gray-200 hover:bg-gray-300 text-gray-700 text-sm px-3 py-2 rounded-lg font-semibold transition">
+                        🔄 تحديث
+                    </button>
+                    <button onclick="handleOpenAddGroup()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-sm px-4 py-2 rounded-lg font-semibold flex items-center gap-1 transition">
+                        <span>+</span> إضافة مجموعة
+                    </button>
                 </div>
             </div>
-        </section>
 
-        <!-- ==================== 2. واجهة وسيط النقل ==================== -->
-        <section id="transporterView" class="space-y-6 hidden">
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-                <h2 class="text-xl font-bold text-gray-800">طلبات التنقل الموجهة لشركتكم</h2>
-                <p class="text-gray-500 text-sm">قم بتعيين الحافلات والسائقين للطلبات الموكلة إليكم</p>
-            </div>
-
-            <div id="transporterCards" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="p-4 bg-white rounded-xl border text-center text-gray-400">لا توجد طلبات نقل معلقة حالياً.</div>
-            </div>
-        </section>
-
-        <!-- ==================== 3. واجهة الإدارة (Admin) ==================== -->
-        <section id="adminView" class="space-y-6 hidden">
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-                <h2 class="text-xl font-bold text-gray-800">لوحة التحكم والموافقات</h2>
-                <p class="text-gray-500 text-sm">إدارة صلاحيات المستخدمين والرقابة الشاملة على المجموعات</p>
-            </div>
-
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="p-4 border-b border-gray-100 font-bold text-gray-700">طلبات الحسابات والتسجيل الجديد</div>
+            <!-- جدول عرض المجموعات -->
+            <div class="overflow-x-auto">
                 <table class="w-full text-right text-sm">
-                    <thead class="bg-gray-50 border-b border-gray-200 text-gray-600">
+                    <thead class="bg-gray-100 text-gray-600 font-semibold border-b border-gray-200">
                         <tr>
-                            <th class="p-4">اسم الشركة</th>
-                            <th class="p-4">البريد والجوال</th>
-                            <th class="p-4">نوع الحساب المطلوب</th>
-                            <th class="p-4">الحالة</th>
-                            <th class="p-4 text-center">التحكم</th>
+                            <th class="p-3">رقم المجموعة</th>
+                            <th class="p-3">عدد المعتمرين</th>
+                            <th class="p-3">شركة النقل والتفاصيل</th>
+                            <th class="p-3">تاريخ الإضافة</th>
+                            <th class="p-3 text-center">الإجراءات</th>
                         </tr>
                     </thead>
-                    <tbody id="adminUsersTableBody" class="divide-y divide-gray-100">
+                    <tbody id="groups-table-body" class="divide-y divide-gray-100">
                         <tr>
-                            <td colspan="5" class="p-4 text-center text-gray-400">لا توجد طلبات تسجيل معلقة.</td>
+                            <td colspan="5" class="p-6 text-center text-gray-400">جاري تحميل البيانات...</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
-        </section>
-
+        </div>
     </main>
 
-    <!-- Modal: إضافة مجموعة جديدة -->
-    <div id="addGroupModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
-            <div class="flex justify-between items-center border-b pb-3">
-                <h3 class="font-bold text-lg text-gray-800">إضافة مجموعة جديدة</h3>
-                <button onclick="closeModal('addGroupModal')" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+    <!-- نافذة إنشاء حساب جديد (Signup Modal) -->
+    <div id="signup-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+            <div class="p-4 bg-emerald-900 text-white flex justify-between items-center">
+                <h3 class="font-bold text-lg">إنشاء حساب جديد</h3>
+                <button onclick="closeModal('signup-modal')" class="text-gray-300 hover:text-white text-xl font-bold">&times;</button>
             </div>
-            
-            <form class="space-y-3 text-sm" onsubmit="handleAddGroup(event)">
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold text-gray-700 mb-1">رقم المجموعة</label>
-                        <input id="groupNumber" type="text" placeholder="مثال: GRP-1049" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none" required>
-                    </div>
-                    <div>
-                        <label class="block font-bold text-gray-700 mb-1">عدد المعتمرين</label>
-                        <input id="pilgrimsCount" type="number" placeholder="45" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none" required>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold text-gray-700 mb-1">اسم المشرف</label>
-                        <input id="supervisorName" type="text" placeholder="اسم مشرف الرحلة" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none" required>
-                    </div>
-                    <div>
-                        <label class="block font-bold text-gray-700 mb-1">جوال المشرف</label>
-                        <input id="supervisorPhone" type="tel" placeholder="+966..." class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none" required>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold text-gray-700 mb-1">فندق مكة المكرمة</label>
-                        <input id="makkahHotel" type="text" placeholder="اسم الفندق" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-gray-700 mb-1">فندق المدينة المنورة</label>
-                        <input id="madinahHotel" type="text" placeholder="اسم الفندق" class="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none">
-                    </div>
-                </div>
-
-                <div class="pt-3 flex justify-end gap-2">
-                    <button type="button" onclick="closeModal('addGroupModal')" class="px-4 py-2 border rounded-lg text-gray-600 font-bold">إلغاء</button>
-                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold">حفظ المجموعة</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Modal: تسجيل حساب جديد -->
-    <div id="registerModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <div class="flex justify-between items-center border-b pb-3">
-                <h3 class="font-bold text-lg text-gray-800">إنشاء حساب جديد</h3>
-                <button onclick="closeModal('registerModal')" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
-            </div>
-            
-            <form class="space-y-3 text-sm" onsubmit="handleRegister(event)">
+            <form onsubmit="handleSignUp(event)" class="p-5 space-y-4">
                 <div>
-                    <label class="block font-bold text-gray-700 mb-1">اسم الشركة / المؤسسة</label>
-                    <input id="regCompanyName" type="text" class="w-full border rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-emerald-500" required>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">اسم الشركة / المؤسسة</label>
+                    <input type="text" id="signup-company" required placeholder="عمرتي" class="w-full p-2.5 border rounded-lg text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-600 outline-none">
                 </div>
                 <div>
-                    <label class="block font-bold text-gray-700 mb-1">البريد الإلكتروني</label>
-                    <input id="regEmail" type="email" class="w-full border rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-emerald-500" required>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">البريد الإلكتروني</label>
+                    <input type="email" id="signup-email" required placeholder="example@domain.com" class="w-full p-2.5 border rounded-lg text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-600 outline-none" dir="ltr">
                 </div>
                 <div>
-                    <label class="block font-bold text-gray-700 mb-1">كلمة المرور</label>
-                    <input id="regPassword" type="password" class="w-full border rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-emerald-500" required>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">كلمة المرور</label>
+                    <input type="password" id="signup-password" required minlength="6" placeholder="******" class="w-full p-2.5 border rounded-lg text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-600 outline-none" dir="ltr">
                 </div>
                 <div class="grid grid-cols-3 gap-2">
                     <div>
-                        <label class="block font-bold text-gray-700 mb-1">رمز الدولة</label>
-                        <select id="regCountryCode" class="w-full border rounded-lg p-2.5 outline-none">
+                        <label class="block text-xs font-bold text-gray-700 mb-1">رمز الدولة</label>
+                        <select id="signup-country-code" class="w-full p-2.5 border rounded-lg text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-600 outline-none">
                             <option value="+966">+966 (السعودية)</option>
+                            <option value="+967">+967 (اليمن)</option>
                             <option value="+20">+20 (مصر)</option>
-                            <option value="+90">+90 (تركيا)</option>
-                            <option value="+92">+92 (باكستان)</option>
+                            <option value="+962">+962 (الأردن)</option>
                         </select>
                     </div>
                     <div class="col-span-2">
-                        <label class="block font-bold text-gray-700 mb-1">رقم الجوال</label>
-                        <input id="regPhone" type="tel" class="w-full border rounded-lg p-2.5 outline-none" required>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">رقم الجوال</label>
+                        <input type="tel" id="signup-phone" required placeholder="569180002" class="w-full p-2.5 border rounded-lg text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-600 outline-none" dir="ltr">
                     </div>
                 </div>
                 <div>
-                    <label class="block font-bold text-gray-700 mb-1">نوع التسجيل</label>
-                    <select id="regRole" class="w-full border rounded-lg p-2.5 outline-none font-bold text-emerald-800">
+                    <label class="block text-xs font-bold text-gray-700 mb-1">نوع التسجيل</label>
+                    <select id="signup-role" class="w-full p-2.5 border rounded-lg text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-600 outline-none font-semibold text-emerald-800">
                         <option value="external_agent">وكيل خارجي</option>
-                        <option value="transport_broker">وسيط نقل</option>
+                        <option value="transport_broker">وسيط نقل / شركة نقل</option>
                     </select>
                 </div>
-
-                <div class="pt-3 flex justify-end gap-2">
-                    <button type="button" onclick="closeModal('registerModal')" class="px-4 py-2 border rounded-lg text-gray-600 font-bold">إلغاء</button>
-                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold">إرسال الطلب</button>
+                <div class="flex items-center gap-2 pt-2">
+                    <button type="submit" class="flex-1 bg-emerald-800 hover:bg-emerald-900 text-white py-2.5 rounded-lg font-bold text-sm transition">إرسال الطلب</button>
+                    <button type="button" onclick="closeModal('signup-modal')" class="px-4 py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg text-sm transition">إلغاء</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- Modal: تسجيل الدخول -->
-    <div id="loginModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl">
-            <div class="flex justify-between items-center border-b pb-3">
-                <h3 class="font-bold text-lg text-gray-800">تسجيل الدخول</h3>
-                <button onclick="closeModal('loginModal')" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+    <!-- نافذة تسجيل الدخول (Login Modal) -->
+    <div id="login-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden">
+            <div class="p-4 bg-emerald-900 text-white flex justify-between items-center">
+                <h3 class="font-bold text-lg">تسجيل الدخول</h3>
+                <button onclick="closeModal('login-modal')" class="text-gray-300 hover:text-white text-xl font-bold">&times;</button>
             </div>
-            
-            <form class="space-y-3 text-sm" onsubmit="event.preventDefault(); handleLogin(document.getElementById('loginEmail').value, document.getElementById('loginPassword').value);">
+            <form onsubmit="handleSignIn(event)" class="p-5 space-y-4">
                 <div>
-                    <label class="block font-bold text-gray-700 mb-1">البريد الإلكتروني</label>
-                    <input id="loginEmail" type="email" class="w-full border rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-emerald-500" required>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">البريد الإلكتروني</label>
+                    <input type="email" id="login-email" required placeholder="example@domain.com" class="w-full p-2.5 border rounded-lg text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-600 outline-none" dir="ltr">
                 </div>
                 <div>
-                    <label class="block font-bold text-gray-700 mb-1">كلمة المرور</label>
-                    <input id="loginPassword" type="password" class="w-full border rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-emerald-500" required>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">كلمة المرور</label>
+                    <input type="password" id="login-password" required placeholder="******" class="w-full p-2.5 border rounded-lg text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-600 outline-none" dir="ltr">
                 </div>
-
-                <div class="pt-3 flex justify-end gap-2">
-                    <button type="button" onclick="closeModal('loginModal')" class="px-4 py-2 border rounded-lg text-gray-600 font-bold">إلغاء</button>
-                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold">دخول</button>
+                <div class="flex items-center gap-2 pt-2">
+                    <button type="submit" class="flex-1 bg-emerald-800 hover:bg-emerald-900 text-white py-2.5 rounded-lg font-bold text-sm transition">دخول</button>
+                    <button type="button" onclick="closeModal('login-modal')" class="px-4 py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg text-sm transition">إلغاء</button>
                 </div>
             </form>
         </div>
     </div>
 
+    <!-- نافذة إضافة مجموعة (Add Group Modal) -->
+    <div id="add-group-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+            <div class="p-4 bg-emerald-900 text-white flex justify-between items-center">
+                <h3 class="font-bold text-lg">إضافة مجموعة معتمرين</h3>
+                <button onclick="closeModal('add-group-modal')" class="text-gray-300 hover:text-white text-xl font-bold">&times;</button>
+            </div>
+            <form onsubmit="handleAddGroup(event)" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">رقم/اسم المجموعة</label>
+                    <input type="text" id="group-name" required placeholder="مثال: مجموعة البركة 101" class="w-full p-2.5 border rounded-lg text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-600 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">عدد المعتمرين</label>
+                    <input type="number" id="group-pilgrims-count" min="1" required placeholder="45" class="w-full p-2.5 border rounded-lg text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-600 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">تفاصيل النقل والملاحظات</label>
+                    <textarea id="group-transport-details" rows="3" placeholder="شركة النقل، وقت الوصول، المسار..." class="w-full p-2.5 border rounded-lg text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-600 outline-none"></textarea>
+                </div>
+                <div class="flex items-center gap-2 pt-2">
+                    <button type="submit" class="flex-1 bg-emerald-800 hover:bg-emerald-900 text-white py-2.5 rounded-lg font-bold text-sm transition">حفظ المجموعة</button>
+                    <button type="button" onclick="closeModal('add-group-modal')" class="px-4 py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg text-sm transition">إلغاء</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
-    <!-- ==================== كود JAVASCRIPT المدمج ==================== -->
+    <!-- السكربتات والربط مع Supabase -->
     <script>
-        // 1. التهيئة وإعداد العميل المصحح
+        // 1. إعدادات الربط بـ Supabase (ضع مفاتيحك الخاصة هنا)
         const SUPABASE_URL = 'https://ykixpirgaglawuyatoyq.supabase.co';
-        const SUPABASE_ANON_KEY = 'sb_publishable_oDnRJT2VNVr68vqxiBnXyw_XZFECtSS';
+        const SUPABASE_ANON_KEY = 'ضع_مفتاح_SUPABASE_ANON_KEY_الخاص_بك_هنا';
 
-        // استخدام اسم متغير مختلف لمنع تضارب التسمية المكررة
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+        // حالات التطبيق Local State
         let currentUser = null;
         let currentProfile = null;
 
-        // 2. إتاحة الدوال ذات الصلة بالواجهة عبر النطاق العام (window)
-        window.openModal = function(id) { 
-            const modal = document.getElementById(id);
-            if (modal) modal.classList.remove('hidden');
-        };
-
-        window.closeModal = function(id) { 
-            const modal = document.getElementById(id);
-            if (modal) modal.classList.add('hidden');
-        };
-
-        window.switchView = function(viewRole) {
-            document.getElementById('agentView').classList.add('hidden');
-            document.getElementById('transporterView').classList.add('hidden');
-            document.getElementById('adminView').classList.add('hidden');
-
-            const badge = document.getElementById('roleBadge');
-
-            if (viewRole === 'agent') {
-                document.getElementById('agentView').classList.remove('hidden');
-                if (badge) badge.innerText = 'الوكيل الخارجي';
-            } else if (viewRole === 'transporter') {
-                document.getElementById('transporterView').classList.remove('hidden');
-                if (badge) badge.innerText = 'وسيط النقل';
-            } else if (viewRole === 'admin') {
-                document.getElementById('adminView').classList.remove('hidden');
-                if (badge) badge.innerText = 'مدير النظام';
-            }
-        };
-
-        // 3. الفحص الأولي للانتساب
-        document.addEventListener('DOMContentLoaded', async () => {
-            await checkSession();
-            // جلب المجموعات في وضع المعاينة التلقائي
-            loadAgentGroups();
+        // عند تحميل الصفحة
+        window.addEventListener('DOMContentLoaded', async () => {
+            initAuthListener();
+            await checkCurrentSession();
+            await fetchGroups();
         });
 
-        async function checkSession() {
-            try {
-                const { data: { session } } = await supabaseClient.auth.getSession();
-                
-                if (session && session.user) {
+        // 2. إدارة جلسة المستخدم والأذونات
+        function initAuthListener() {
+            supabaseClient.auth.onAuthStateChange(async (event, session) => {
+                if (session?.user) {
                     currentUser = session.user;
-                    document.getElementById('authButtons')?.classList.add('hidden');
-                    document.getElementById('logoutBtn')?.classList.remove('hidden');
                     await fetchUserProfile(currentUser.id);
-                    setupRealtimeSubscriptions();
                 } else {
-                    document.getElementById('authButtons')?.classList.remove('hidden');
-                    document.getElementById('logoutBtn')?.classList.add('hidden');
+                    currentUser = null;
+                    currentProfile = null;
+                    updateUIForGuest();
                 }
-            } catch (err) {
-                console.error('Session check error:', err);
+            });
+        }
+
+        async function checkCurrentSession() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (session?.user) {
+                currentUser = session.user;
+                await fetchUserProfile(currentUser.id);
             }
         }
 
-        // جلب الملف الشخصي
+        // 3. جلب بيانات الملف الشخصي بآمان لتفادي خطأ JSON 406
         async function fetchUserProfile(userId) {
-            const { data, error } = await supabaseClient
-                .from('profiles')
-                .select('*')
-                .eq('id', userId)
-                .single();
+            try {
+                const { data, error } = await supabaseClient
+                    .from('profiles')
+                    .select('*')
+                    .eq('id', userId)
+                    .maybeSingle(); // استخدام maybeSingle لمنع انهيار التطبيق عند عدم وجود ملف
 
-            if (error) {
-                console.error('خطأ في جلب بيانات الملف الشخصي:', error.message);
-                return;
+                if (error) {
+                    console.error('خطأ في جلب بيانات الملف الشخصي:', error.message);
+                    return;
+                }
+
+                if (!data) {
+                    // إذا لم يوجد ملف شخصي، ننشئه تلقائياً
+                    const { data: newProfile, error: createError } = await supabaseClient
+                        .from('profiles')
+                        .upsert([{ 
+                            id: userId, 
+                            company_name: 'حساب جديد',
+                            role: 'external_agent', 
+                            status: 'pending' 
+                        }])
+                        .select()
+                        .maybeSingle();
+
+                    if (!createError && newProfile) {
+                        currentProfile = newProfile;
+                    }
+                } else {
+                    currentProfile = data;
+                }
+
+                updateUIForUser();
+            } catch (err) {
+                console.error('حدث خطأ غير متوقع في fetchUserProfile:', err);
             }
-
-            currentProfile = data;
-            updateUIBasedOnRole(currentProfile);
         }
 
-        // تحديث الواجهة بحسب الدور
-        function updateUIBasedOnRole(profile) {
-            if (profile.status !== 'approved' && profile.role !== 'admin') {
-                alert('حسابك قيد المراجعة والموافقة من قبل الإدارة.');
-                return;
-            }
+        // 4. تحديث الواجهة بناءً على حالة المستخدم
+        function updateUIForUser() {
+            const authSection = document.getElementById('auth-section');
+            const companyName = currentProfile?.company_name || currentUser.email;
+            const roleName = currentProfile?.role === 'admin' ? 'مدير النظام' : 
+                            (currentProfile?.role === 'transport_broker' ? 'وسيط نقل' : 'وكيل خارجي');
 
-            if (profile.role === 'external_agent') {
-                switchView('agent');
-                loadAgentGroups();
-            } else if (profile.role === 'transport_broker') {
-                switchView('transporter');
-            } else if (profile.role === 'admin') {
-                switchView('admin');
-            }
+            document.getElementById('stat-user-role').innerText = `${roleName} (${companyName})`;
+
+            authSection.innerHTML = `
+                <div class="text-xs text-emerald-100 hidden sm:block">
+                    مرحباً، <span class="font-bold text-white">${companyName}</span>
+                </div>
+                <button onclick="handleSignOut()" class="text-sm bg-red-800 hover:bg-red-700 text-white px-3 py-1.5 rounded-md transition">تسجيل الخروج</button>
+            `;
         }
 
-        // 4. إنشاء حساب جديد
-        window.handleRegister = async function(event) {
-            event.preventDefault();
+        function updateUIForGuest() {
+            document.getElementById('stat-user-role').innerText = 'زائر (غير مسجل)';
+            const authSection = document.getElementById('auth-section');
+            authSection.innerHTML = `
+                <button onclick="openModal('login-modal')" class="text-sm bg-emerald-800 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-md transition">تسجيل الدخول</button>
+                <button onclick="openModal('signup-modal')" class="text-sm bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-md font-semibold transition">إنشاء حساب جديد</button>
+            `;
+        }
 
-            const email = document.getElementById('regEmail').value;
-            const password = document.getElementById('regPassword').value;
-            const companyName = document.getElementById('regCompanyName').value;
-            const phone = document.getElementById('regPhone').value;
-            const countryCode = document.getElementById('regCountryCode').value;
-            const role = document.getElementById('regRole').value;
+        // 5. التسجيل والدخول والخروج
+        async function handleSignUp(e) {
+            e.preventDefault();
+            const companyName = document.getElementById('signup-company').value.trim();
+            const email = document.getElementById('signup-email').value.trim();
+            const password = document.getElementById('signup-password').value.trim();
+            const countryCode = document.getElementById('signup-country-code').value;
+            const phone = document.getElementById('signup-phone').value.trim();
+            const role = document.getElementById('signup-role').value;
+
+            showToast('جاري إرسال طلب التسجيل...', 'info');
 
             const { data, error } = await supabaseClient.auth.signUp({
                 email: email,
@@ -394,131 +334,179 @@
             });
 
             if (error) {
-                alert('حدث خطأ أثناء التسجيل: ' + error.message);
-            } else {
-                alert('تم تقديم طلب التسجيل بنجاح! حسابك قيد موافقة الإدارة.');
-                closeModal('registerModal');
+                showToast(`خطأ في التسجيل: ${error.message}`, 'error');
+                return;
             }
-        };
 
-        // 5. تسجيل الدخول
-        window.handleLogin = async function(email, password) {
+            showToast('تم التسجيل بنجاح!', 'success');
+            closeModal('signup-modal');
+        }
+
+        async function handleSignIn(e) {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value.trim();
+
+            showToast('جاري تسجيل الدخول...', 'info');
+
             const { data, error } = await supabaseClient.auth.signInWithPassword({
                 email: email,
                 password: password
             });
 
             if (error) {
-                alert('بيانات الدخول غير صحيحة: ' + error.message);
-            } else {
-                closeModal('loginModal');
-                currentUser = data.user;
-                await checkSession();
-            }
-        };
-
-        // تسجيل الخروج
-        window.handleLogout = async function() {
-            await supabaseClient.auth.signOut();
-            window.location.reload();
-        };
-
-        // 6. إدارة المجموعات
-        async function loadAgentGroups() {
-            const tableBody = document.getElementById('groupsTableBody');
-            if (!tableBody) return;
-
-            tableBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center">جاري تحميل البيانات...</td></tr>';
-
-            const { data: groups, error } = await supabaseClient
-                .from('groups')
-                .select('*')
-                .order('created_at', { ascending: false });
-
-            if (error) {
-                console.error('خطأ في جلب المجموعات:', error.message);
-                tableBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-red-500">فشل تحميل البيانات (تأكد من إعداد سياسات RLS)</td></tr>';
+                showToast(`خطأ في الدخول: ${error.message}`, 'error');
                 return;
             }
 
-            if (!groups || groups.length === 0) {
-                tableBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-gray-500">لا توجد مجموعات مضافة بعد.</td></tr>';
+            showToast('تم تسجيل الدخول بنجاح!', 'success');
+            closeModal('login-modal');
+            await fetchGroups();
+        }
+
+        async function handleSignOut() {
+            await supabaseClient.auth.signOut();
+            showToast('تم تسجيل الخروج', 'info');
+            await fetchGroups();
+        }
+
+        // 6. جلب وعرض المجموعات
+        async function fetchGroups() {
+            const tableBody = document.getElementById('groups-table-body');
+            tableBody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-gray-400">جاري تحميل البيانات...</td></tr>`;
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('groups')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                if (error) {
+                    console.error('خطأ في جلب المجموعات:', error.message);
+                    tableBody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-red-500 font-semibold">تعذر جلب المجموعات: ${error.message}</td></tr>`;
+                    return;
+                }
+
+                renderGroupsTable(data || []);
+            } catch (err) {
+                console.error('حدث خطأ غير متوقع عند جلب المجموعات:', err);
+            }
+        }
+
+        function renderGroupsTable(groups) {
+            const tableBody = document.getElementById('groups-table-body');
+            document.getElementById('stat-total-groups').innerText = groups.length;
+            
+            const totalPilgrims = groups.reduce((sum, g) => sum + (Number(g.pilgrims_count) || 0), 0);
+            document.getElementById('stat-total-pilgrims').innerText = totalPilgrims;
+
+            if (groups.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-gray-500">لا توجد مجموعات مضافة حالياً.</td></tr>`;
                 return;
             }
 
             tableBody.innerHTML = groups.map(group => {
-                let statusBadge = '<span class="bg-amber-100 text-amber-800 text-xs px-2.5 py-1 rounded-full font-semibold">بانتظار بيانات النقل</span>';
-
+                const createdDate = group.created_at ? new Date(group.created_at).toLocaleDateString('ar-SA') : '-';
                 return `
-                    <tr class="hover:bg-gray-50 transition border-b">
-                        <td class="p-4 font-bold text-emerald-800">#${escapeHtml(group.group_number)}</td>
-                        <td class="p-4">${group.pilgrims_count || 0} معتمر</td>
-                        <td class="p-4">${escapeHtml(group.supervisor_name)}<br><span class="text-xs text-gray-400 dir-ltr flex">${escapeHtml(group.supervisor_phone)}</span></td>
-                        <td class="p-4"><span class="text-xs bg-gray-100 px-1.5 py-0.5 rounded">مكة:</span> ${escapeHtml(group.makkah_hotel || '-')}<br><span class="text-xs bg-gray-100 px-1.5 py-0.5 rounded">المدينة:</span> ${escapeHtml(group.madinah_hotel || '-')}</td>
-                        <td class="p-4">${statusBadge}</td>
-                        <td class="p-4 text-center">
-                            <div class="flex items-center justify-center gap-1">
-                                <button onclick="deleteGroup('${group.id}')" title="حذف" class="p-2 text-gray-400 hover:text-red-600 hover:bg-gray-50 rounded-lg"><i class="fa-solid fa-trash"></i></button>
-                            </div>
+                    <tr class="hover:bg-gray-50 transition">
+                        <td class="p-3 font-bold text-emerald-900">${escapeHtml(group.group_name || group.name || 'بدون اسم')}</td>
+                        <td class="p-3 font-semibold">${group.pilgrims_count || 0} معتمر</td>
+                        <td class="p-3 text-gray-600">${escapeHtml(group.transport_details || group.transport_company || 'غير محدد')}</td>
+                        <td class="p-3 text-gray-400 text-xs">${createdDate}</td>
+                        <td class="p-3 text-center">
+                            <button onclick="deleteGroup('${group.id}')" class="text-xs bg-red-100 hover:bg-red-200 text-red-700 px-2.5 py-1 rounded transition">حذف</button>
                         </td>
                     </tr>
                 `;
             }).join('');
         }
 
-        // إضافة مجموعة
-        window.handleAddGroup = async function(event) {
-            event.preventDefault();
-
-            const groupData = {
-                group_number: document.getElementById('groupNumber').value,
-                pilgrims_count: parseInt(document.getElementById('pilgrimsCount').value),
-                supervisor_name: document.getElementById('supervisorName').value,
-                supervisor_phone: document.getElementById('supervisorPhone').value,
-                makkah_hotel: document.getElementById('makkahHotel').value,
-                madinah_hotel: document.getElementById('madinahHotel').value
-            };
-
-            if (currentUser) {
-                groupData.agent_id = currentUser.id;
+        // 7. إضافة مجموعة جديدة
+        function handleOpenAddGroup() {
+            if (!currentUser) {
+                showToast('يرجى تسجيل الدخول أولاً لإضافة مجموعة', 'error');
+                openModal('login-modal');
+                return;
             }
+            openModal('add-group-modal');
+        }
 
-            const { error } = await supabaseClient.from('groups').insert([groupData]);
+        async function handleAddGroup(e) {
+            e.preventDefault();
+            const groupName = document.getElementById('group-name').value.trim();
+            const pilgrimsCount = parseInt(document.getElementById('group-pilgrims-count').value);
+            const transportDetails = document.getElementById('group-transport-details').value.trim();
+
+            showToast('جاري إضافة المجموعة...', 'info');
+
+            const { data, error } = await supabaseClient
+                .from('groups')
+                .insert([{
+                    group_name: groupName,
+                    pilgrims_count: pilgrimsCount,
+                    transport_details: transportDetails,
+                    agent_id: currentUser.id
+                }]);
 
             if (error) {
-                alert('فشل إضافة المجموعة: ' + error.message);
-            } else {
-                alert('تمت إضافة المجموعة بنجاح!');
-                closeModal('addGroupModal');
-                loadAgentGroups();
+                showToast(`خطأ في الإضافة: ${error.message}`, 'error');
+                return;
             }
-        };
 
-        // حذف مجموعة
-        window.deleteGroup = async function(groupId) {
+            showToast('تمت إضافة المجموعة بنجاح!', 'success');
+            closeModal('add-group-modal');
+            document.getElementById('group-name').value = '';
+            document.getElementById('group-pilgrims-count').value = '';
+            document.getElementById('group-transport-details').value = '';
+            await fetchGroups();
+        }
+
+        async function deleteGroup(id) {
             if (!confirm('هل أنت تأكد من رغبتك في حذف هذه المجموعة؟')) return;
 
-            const { error } = await supabaseClient.from('groups').delete().eq('id', groupId);
+            const { error } = await supabaseClient
+                .from('groups')
+                .delete()
+                .eq('id', id);
 
             if (error) {
-                alert('حدث خطأ أثناء الحذف: ' + error.message);
-            } else {
-                loadAgentGroups();
+                showToast(`خطأ في الحذف: ${error.message}`, 'error');
+                return;
             }
-        };
 
-        // الاستماع المباشر للبيانات
-        function setupRealtimeSubscriptions() {
-            supabaseClient
-                .channel('schema-db-changes')
-                .on('postgres_changes', { event: '*', schema: 'public', table: 'groups' }, () => {
-                    loadAgentGroups();
-                })
-                .subscribe();
+            showToast('تم حذف المجموعة', 'success');
+            await fetchGroups();
+        }
+
+        // أدوات مساعدة (Helpers)
+        function openModal(id) {
+            document.getElementById(id)?.classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id)?.classList.add('hidden');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-green-100 border-green-500 text-green-800',
+                error: 'bg-red-100 border-red-500 text-red-800',
+                info: 'bg-blue-100 border-blue-500 text-blue-800'
+            };
+            container.className = `p-3 mb-4 rounded-lg border-r-4 text-sm font-semibold shadow-sm ${colors[type] || colors.info}`;
+            container.innerText = message;
+            container.classList.remove('hidden');
+
+            setTimeout(() => {
+                container.classList.add('hidden');
+            }, 4000);
         }
 
         function escapeHtml(str) {
-            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            return String(str || '').replace(/[&<>"']/g, function(m) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+            });
         }
     </script>
 </body>
